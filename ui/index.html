@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XorMM · Graph explorer</title>
+<link rel="icon" href="data:,">
+<script>
+  try {
+    const saved = localStorage.getItem("xormm-theme");
+    if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+  } catch {}
+  if (!document.documentElement.dataset.theme)
+    document.documentElement.dataset.theme = window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+</script>
+<style>/*style*/</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-label="XorMM">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+      <path d="M16 1v30M1 16h30M5.4 5.4l21.2 21.2M26.6 5.4 5.4 26.6" fill="none" stroke="currentColor" stroke-width="4.6"/>
+    </svg>
+    <span>xormm<b>.</b></span>
+  </div>
+  <nav aria-label="Views">
+    <button id="explore" aria-pressed="true">Explorer</button>
+    <button id="metrics" aria-pressed="false">Benchmarks</button>
+  </nav>
+  <div class="right">
+    <button id="theme" class="square" aria-label="Dark mode"></button>
+    <button id="help">How it works<i data-icon="upRight"></i></button>
+  </div>
+</header>
+<main>
+  <div id="failure" role="alert" hidden></div>
+  <div id="explorer">
+    <aside class="inspector">
+      <div class="settings">
+        <h1>Friends of friends</h1>
+        <p>Choose a person to see who’s two hops away.</p>
+        <div class="fields">
+          <div><label for="network">Graph</label><div class="picker"><select id="network"></select><i data-icon="down"></i></div></div>
+          <div><label for="source">Start at</label><div class="picker"><select id="source"></select><i data-icon="down"></i></div></div>
+        </div>
+        <label class="switch">Pad the second round<input type="checkbox" id="pad" checked><span></span></label>
+        <p id="padNote"></p>
+      </div>
+      <section class="output">
+        <h2>Client results</h2>
+        <div id="sets" aria-live="polite"></div>
+        <div id="verified" hidden><i data-icon="tick"></i>Matches the plaintext graph</div>
+      </section>
+      <div class="totals">
+        <h3>Per search</h3>
+        <div id="cost"></div>
+      </div>
+    </aside>
+    <section id="panel" aria-label="Graph">
+      <div class="mapTop">
+        <div><h2 id="graphName"></h2><span id="scale"></span></div>
+        <div id="zoom">
+          <button class="square" id="minus" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+          <button class="square" id="plus" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+          <button class="square" id="fit" title="Reset view" aria-label="Reset view"><i data-icon="focus"></i></button>
+          <button class="square" id="expand" title="Expand graph" aria-label="Expand graph"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+      <svg id="graph" viewBox="0 0 756 418" aria-label="Select any node to start a new search."></svg>
+      <div class="mapBottom">
+        <div class="legend"><span class="origin">Start</span><span class="direct">1 hop</span><span class="second">2 hops</span><span class="other">Other</span></div>
+        <div id="route" aria-live="polite"></div>
+      </div>
+    </section>
+    <section id="trace">
+      <div class="head">
+        <h2>Server trace</h2>
+        <span id="traceMode"></span>
+        <button id="compare" class="primary" aria-pressed="false"><i data-icon="repeat"></i><span>Compare runs</span></button>
+      </div>
+      <div class="scroll"><table><thead><tr><th>Request</th><th>Token fingerprints</th><th>Reads</th><th>Blocks</th><th>Response</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="foot" id="hint"></div>
+      <div class="foot" id="explain" aria-live="polite" hidden></div>
+    </section>
+  </div>
+  <div id="bench" hidden>
+    <h1>Benchmarks</h1>
+    <p>Local measurements from an Apple M2 with 8 GB of memory.</p>
+    <div id="benchContent"></div>
+  </div>
+</main>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="head"><h2 id="guideTitle">How it works</h2><button class="square" id="close" aria-label="Close"><i data-icon="close"></i></button></div>
+  <div class="body">
+    <h3>Try the four-person graph</h3>
+    <p>Choose Four friends and start at D. D knows A. A knows B, C and D. Drop D from the list and you’re left with B and C. Hover over B to see the path.</p>
+    <h3>What does the server see?</h3>
+    <p>For each token, the server returns as many encrypted blocks as the largest friend list. The client decrypts them and drops invalid entries. The trace shows short hashes of the tokens.</p>
+    <p>In round two, the client sends one token per friend. Padding adds random tokens so the request count stays the same for everyone.</p>
+    <h3>What happens if you search twice?</h3>
+    <p>Turn padding on and choose Compare runs. A’s token repeats. The two random tokens change. Now swap A and D and compare D again. Three tokens repeat, so the server can infer that D has three friends.</p>
+    <p id="sourceInfo"></p>
+  </div>
+</dialog>
+<script>const data=/*data*/;
+/*script*/</script>
+</body></html>

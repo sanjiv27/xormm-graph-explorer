@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XorMM · Encrypted graph queries</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#f5f5ef;color:#193331;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1040px;padding:4vh 24px;margin:auto}header,nav,.row,.pills,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,nav,.row,footer{justify-content:space-between}header{border-bottom:1px solid #bacbc5;padding-bottom:12px}
+small,.label{font:600 12px ui-monospace,monospace;letter-spacing:1.3px;text-transform:uppercase}
+h1{font:normal clamp(34px,5vw,59px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:26px 0 10px}
+p{margin:6px 0 18px;color:#46615c}nav{margin:25px 0 16px}.pills{gap:5px}
+button{appearance:none;border:1px solid #bdcbc4;background:white;color:inherit;cursor:pointer;
+padding:9px 14px;font:600 14px system-ui;border-radius:8px}button:hover{border-color:#146e65}
+button[aria-pressed=true]{background:#193331;color:white;border-color:#193331}
+.grid{display:grid;grid-template-columns:2fr 3fr;gap:16px}
+article{padding:24px;background:white;border:1px solid #d4ded8;border-radius:18px}
+svg{display:block;margin:auto;width:100%;max-height:222px}
+svg text{font:bold 17px system-ui;text-anchor:middle;dominant-baseline:central}
+.row{padding:10px 0;border-top:1px solid #dee6e2;font-size:15px}
+b{font-weight:650}h2{font:normal 25px Georgia;margin:17px 0 5px}
+code{font:500 clamp(12px,1.5vw,16px) ui-monospace,monospace;background:#f1f3f3;border-radius:6px;padding:7px 9px}
+code.shared{background:#caeee5;color:#005348;box-shadow:inset 0 -3px #168272}
+.tokens{display:flex;gap:7px;flex-wrap:wrap;margin:6px 0 13px}
+.insight{padding:14px 17px;background:#163e3b;color:white;border-radius:11px;margin-top:17px}
+.insight strong{color:#95f0ce}footer{font-size:14px;padding:18px 0;color:#46615c}
+@media(max-width:800px){.grid{grid-template-columns:1fr}article{padding:18px}main{padding:18px 14px}nav{gap:14px}}
+</style>
+<main>
+<header><b>XorMM &nbsp; / &nbsp; CS 666</b><small>Recorded Python queries</small></header>
+<h1>What does a repeated query reveal?</h1>
+<p>Find everyone exactly two hops away. Compare the tokens the server sees across two searches.</p>
+<nav>
+<div class="pills" id="world"><button value="0">Original graph</button><button value="1">Swap A and D</button></div>
+<div class="pills" id="person"><b>Start at &nbsp;</b><button>A</button><button>B</button><button>C</button><button>D</button></div>
+</nav>
+<div class="grid" aria-live="polite">
+<article>
+<small>Client view</small>
+<svg id="graph" viewBox="0 0 300 205" role="img" aria-label="Four-person graph"></svg>
+<div class="row">Starting person <b id="source"></b></div>
+<div class="row">Direct friends <b id="neighbors"></b></div>
+<div class="row">Exactly two hops <b id="answer"></b></div>
+</article>
+<article>
+<small>Server view</small>
+<h2>Round 1 · One token</h2>
+<div class="row"><code id="start"></code>9 reads · 3 blocks</div>
+<h2>Round 2 · Three shuffled tokens</h2>
+<p>27 reads · 9 blocks per batch</p>
+<small>First search</small><div class="tokens" id="first"></div>
+<small>Repeated search</small><div class="tokens" id="second"></div>
+<div class="insight" id="insight"></div>
+</article>
+</div>
+<footer><b>Per search &nbsp; 4 tokens · 36 reads · 12 blocks · 432 response bytes</b><span>Tokens shown as short hashes</span></footer>
+</main>
+<script>
+const data=/*records*/;
+const el=id=>document.getElementById(id);
+let world='0', source='D';
+function draw(){
+  const r=data[world+source];
+  for (const key of ['neighbors','answer','start']) el(key).textContent=r[key];
+  el('source').textContent=source;
+  for (const b of el('world').querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.value===world));
+  for (const b of el('person').querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.textContent===source));
+  const order=world==='0'?'ABCD':'DBCA';
+  const points=[[150,98],[46,165],[254,165],[150,27]];
+  let svg='<path d="M150 27V98L46 165H254L150 98" fill="none" stroke="#a3b3ac" stroke-width="3"/>';
+  points.forEach(([x,y],i)=>{
+    const v=order[i], fill=v===source?'#193331':r.answer.includes(v)?'#a7edcf':'#eceee8';
+    svg+='<circle cx="'+x+'" cy="'+y+'" r="22" fill="'+fill+'"/><text x="'+x+'" y="'+y+'" fill="'+(v===source?'white':'#193331')+'">'+v+'</text>';
+  });
+  el('graph').innerHTML=svg;
+  r.batches.forEach((batch,i)=>{
+    el(i?'second':'first').innerHTML=batch.map(t=>'<code class="'+(t.shared?'shared':'')+'">'+t.label+'</code>').join('');
+  });
+  const count=r.overlap;
+  el('insight').innerHTML='<strong>'+count+(count===1?' token repeats.':' tokens repeat.')+'</strong> Each friend contributes one stable token. Fresh dummy tokens change. The overlap reveals the degree.';
+}
+el('world').onclick=e=>{if(e.target.tagName==='BUTTON'){world=e.target.value;draw()}};
+el('person').onclick=e=>{if(e.target.tagName==='BUTTON'){source=e.target.textContent;draw()}};
+draw();
+</script>
+</html>

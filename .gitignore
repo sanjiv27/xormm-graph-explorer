@@ -1,0 +1,10 @@
+.DS_Store
+*.docx
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+.pytest_cache/
+results/small/
+results/small.json

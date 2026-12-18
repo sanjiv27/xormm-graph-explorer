@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XorMM · Graph explorer</title>
+<link rel="icon" href="data:,">
+<script>
+  try {
+    const saved = localStorage.getItem("xormm-theme");
+    if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+  } catch {}
+  if (!document.documentElement.dataset.theme)
+    document.documentElement.dataset.theme = window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+</script>
+<style>:root {
+  color-scheme: light;
+  --ink:#191a1b; --muted:#626466; --rule:#e1e2e2; --paper:#fff;
+  --canvas:#f7f7f4; --grid:#d8d9d6; --soft:#f4f4f2; --border:#d2d4d3;
+  --accent:#e36546; --rust:#a13d23; --peach:#ffe8df;
+  --sea:#076c63; --mint:#d9f2ed; --teal:#44a799;
+  --start:#222425; --start-text:#fff; --neutral:#fbfbfa; --edge:#c4c8ca;
+  --rail:clamp(316px,25vw,372px); --pad:clamp(20px,2vw,32px); --top:64px;
+  font:14px/1.5 Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:var(--ink); background:var(--paper);
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --ink:#f6f5f2; --muted:#aaaeb3; --rule:#292c30; --paper:#0c0e10;
+  --canvas:#111416; --grid:#2b3033; --soft:#1c1f22; --border:#363a3d;
+  --accent:#ff8969; --rust:#ffb197; --peach:#41241d;
+  --sea:#8be5d2; --mint:#113833; --teal:#47bdad;
+  --start:#f8f6f0; --start-text:#121314; --neutral:#1a1d20; --edge:#4c5157;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+button,select{font:inherit;color:inherit;padding:0;border:0;background:none;cursor:pointer;font-weight:560}
+button,i,.right,.logo,nav,.head,.mapTop,.mapBottom,.legend,.legend span,.switch,#verified,#zoom,.line,.item,.tags{display:flex;align-items:center;gap:8px}
+button{justify-content:center}
+button:disabled{opacity:.4;cursor:default}
+i{flex:none}
+i svg{width:17px;height:17px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+header{display:grid;grid-template-columns:var(--rail) 1fr auto;align-items:center;height:var(--top);border-bottom:1px solid var(--rule)}
+.logo{font-size:23px;letter-spacing:-1.35px;font-weight:760;padding:0 var(--pad);height:100%;border-right:1px solid var(--rule)}
+.logo b{color:var(--accent)}
+.logo svg{width:25px}
+nav{gap:28px;padding:0 var(--pad);height:100%}
+nav button{height:100%;font-size:13px;color:var(--muted);position:relative}
+nav button:hover,nav button[aria-pressed=true]{color:var(--ink)}
+nav button[aria-pressed=true]:after{content:"";height:2px;background:var(--ink);position:absolute;bottom:-1px;width:100%}
+.right{padding-right:var(--pad);gap:12px}
+#help,.primary{height:36px;padding:0 13px;border-radius:7px;font-size:12px;font-weight:600}
+#help{border:1px solid var(--border)}
+#help i svg{width:14px}
+.square{width:36px;height:36px;border-radius:7px}
+.square:hover:not(:disabled),#help:hover{background:var(--soft)}
+#theme svg{width:19px;height:19px}
+#explorer{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);grid-template-rows:minmax(440px,1fr) auto;min-height:calc(100dvh - var(--top))}
+.inspector{grid-row:1/3;display:flex;flex-direction:column;border-right:1px solid var(--rule);padding:0 var(--pad)}
+h1,h2{line-height:1.15;font-weight:650;letter-spacing:-.045em}
+h1{font-size:clamp(24px,2vw,30px)}
+h2{font-size:19px}
+h3{font-size:11px;letter-spacing:.09em;text-transform:uppercase}
+p{color:var(--muted);margin-top:7px;font-size:13px;line-height:1.55}
+.settings,.output,.totals{padding:clamp(20px,3.2vh,32px) 0}
+.output,.totals{border-top:1px solid var(--rule)}
+.fields{margin:24px 0 21px;display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:10px}
+label,.setTitle{font-size:13px;font-weight:590}
+.picker{position:relative;margin-top:6px}
+.picker i{pointer-events:none;position:absolute;right:10px;top:12px;color:var(--muted)}
+.picker select{appearance:none;height:40px;background:var(--paper);border:1px solid var(--border);border-radius:7px;width:100%;padding:0 28px 0 11px;font-size:13px;font-weight:500;text-overflow:ellipsis}
+.picker select:hover{border-color:var(--muted)}
+.switch,.mapTop,.mapBottom,.line{justify-content:space-between}
+.switch{position:relative;cursor:pointer}
+.switch input{position:absolute;opacity:0}
+.switch span{width:34px;height:20px;background:var(--muted);padding:3px;border-radius:20px}
+.switch span:after{content:"";display:block;width:14px;height:14px;border-radius:50%;background:var(--paper);transition:transform .15s}
+.switch input:checked+span{background:var(--ink)}
+.switch input:checked+span:after{transform:translateX(14px)}
+.switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:3px}
+#padNote{font-size:12px;min-height:3.1em}
+#sets{margin:21px 0;display:grid;gap:19px}
+.setTitle small{margin-left:6px;font-size:12px;color:var(--muted);font-weight:500}
+.tags{margin-top:10px;flex-wrap:wrap;gap:7px}
+.tag{width:31px;height:31px;border-radius:50%;background:var(--fill);color:var(--color);font-weight:620;font-size:13px}
+.tag:hover,.tag.lit{box-shadow:0 0 0 1px var(--dot)}
+.empty,#verified{color:var(--muted);font-size:12px}
+#verified svg{color:var(--sea)}
+.totals{margin-top:auto}
+.totals h3{margin-bottom:15px}
+#cost{display:grid;gap:13px}
+.item{font-size:13px;color:var(--muted)}
+.item strong{color:var(--ink);margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
+#panel{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:radial-gradient(var(--grid) .85px,transparent 1px) center/19px 19px,var(--canvas);isolation:isolate}
+.mapTop,.mapBottom{padding:19px var(--pad) 0;z-index:1;pointer-events:none}
+.mapTop h2{font-size:16px;letter-spacing:-.03em}
+#scale,.mapBottom,#traceMode,.foot{font-size:12px;color:var(--muted)}
+#scale{display:block;margin-top:4px}
+#zoom{pointer-events:auto;background:var(--paper);border:1px solid var(--border);border-radius:8px;gap:0;box-shadow:0 2px 6px #00000008}
+#zoom button+button{border-left:1px solid var(--rule);border-top-left-radius:0;border-bottom-left-radius:0}
+#graph{position:absolute;inset:56px 0 45px;width:100%;height:calc(100% - 101px);touch-action:pan-y;user-select:none;cursor:grab}
+#graph:active{cursor:grabbing}
+.mapBottom{grid-row:3;padding:0 var(--pad) 18px}
+.legend{gap:17px;font-weight:500}
+.legend span{gap:6px}
+.legend span:before{content:"";display:block;width:9px;height:9px;border-radius:50%;background:var(--dot)}
+.origin{--dot:var(--start);--fill:var(--start);--color:var(--start-text)}
+.direct{--dot:var(--accent);--fill:var(--peach);--color:var(--rust)}
+.second{--dot:var(--teal);--fill:var(--mint);--color:var(--sea)}
+.other{--dot:var(--edge);--fill:var(--neutral);--color:var(--muted)}
+.node{cursor:pointer;outline:none}
+.node text{font-size:17px;text-anchor:middle;dominant-baseline:central;fill:var(--color);font-weight:640}
+.node circle{fill:var(--fill);stroke:var(--dot);stroke-width:1.8}
+.node .halo{fill:var(--dot);fill-opacity:.095;stroke:none}
+.node.origin text{font-size:21px}
+.node:hover .core,.node:focus-visible .core,.node.lit .core{stroke-width:3}
+.node:focus-visible .core{stroke:var(--ink);stroke-dasharray:6 3}
+.edge{stroke:var(--edge);stroke-width:1.8}
+.edge.first{stroke:var(--accent);stroke-width:2.8}
+.edge.next{stroke:var(--teal);stroke-width:2.4}
+#map .dim{opacity:.27}
+#map .edge.lit{stroke-width:4}
+#route.active{color:var(--ink);font-weight:600}
+#panel.large{position:fixed;inset:0;z-index:10}
+body:has(#panel.large){overflow:hidden}
+#trace{padding:0 var(--pad);border-top:1px solid var(--rule);min-width:0;grid-column:2}
+.head{gap:14px;padding:17px 0}
+.head button{margin-left:auto}
+.primary{color:var(--paper);background:var(--ink);height:34px}
+.primary:hover{opacity:.84}
+.primary i{color:var(--accent)}
+.scroll{overflow:auto}
+table{border-spacing:0;width:100%;text-align:right;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+td,th{padding:9px 12px;border-bottom:1px solid var(--rule)}
+th{font-size:11px;color:var(--muted);font-weight:560;padding-top:0}
+:is(td,th):first-child{text-align:left;padding-left:0}
+:is(td,th):last-child{padding-right:0}
+#trace :is(td,th):nth-child(2){text-align:left;width:54%;min-width:170px;white-space:normal}
+code{display:inline-block;background:var(--soft);padding:3px 6px;margin:2px 5px 2px 0;border-radius:4px;font:12px ui-monospace,Menlo,monospace;white-space:nowrap}
+code.shared{background:var(--mint);color:var(--sea);box-shadow:inset 0 -2px var(--teal)}
+.foot{padding:13px 0 16px}
+.foot strong{color:var(--sea)}
+#failure{padding:12px var(--pad);background:var(--peach);color:var(--rust)}
+dialog{color:var(--ink);background:var(--paper);border:1px solid var(--border);border-radius:13px;width:min(490px,94vw);max-height:90dvh;padding:0 25px}
+dialog::backdrop{background:#03050788;backdrop-filter:blur(4px)}
+dialog .head{border-bottom:1px solid var(--rule)}
+.body{padding:22px 0}
+.body h3{margin-top:22px}
+.body h3:first-child{margin-top:0}
+#sourceInfo{margin-top:22px;border-top:1px solid var(--rule);padding-top:16px}
+#bench{max-width:1050px;margin:36px auto;padding:0 var(--pad)}
+#benchContent{margin-top:24px;display:grid;gap:18px}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{border:1px solid var(--rule);padding:0 22px;border-radius:10px;min-width:0}
+.card .head{border-bottom:1px solid var(--rule)}
+.card h2{font-size:17px}
+.card .item{margin-bottom:15px}
+.card .scroll{padding-top:16px}
+.bars{display:grid;gap:10px;margin:18px 0;font-size:13px}
+.bars div:not(.line){height:12px;border-radius:3px;background:var(--soft)}
+.bars span{display:block;height:100%;border-radius:3px;background:var(--dot)}
+@media(max-width:1050px){
+  #traceMode{display:none}
+  td,th{padding:7px}
+  #route:not(.active){display:none}
+}
+@media(max-width:850px){
+  :root{--top:57px;--pad:18px}
+  header{grid-template-columns:auto 1fr auto}
+  .logo{border:0}
+  #explorer{grid-template-columns:1fr;grid-template-rows:auto auto auto}
+  #panel{grid-row:1;height:clamp(360px,65vw,520px);border-bottom:1px solid var(--rule)}
+  #panel.large{height:100dvh}
+  .inspector{grid-row:2;border:none;display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+  .output{border-top:none;grid-row:1/3;grid-column:2}
+  .totals{margin:0}
+  .totals h3{display:none}
+  #cost{gap:8px}
+  #trace{grid-column:1}
+  #graph{inset:44px 0 40px;height:calc(100% - 84px)}
+  .columns{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+  :root{--pad:16px}
+  .logo{font-size:19px;gap:5px;padding-right:8px}
+  .logo svg{width:19px}
+  nav{gap:12px;padding:0 6px;justify-content:center}
+  nav button{font-size:12px}
+  .right{gap:1px;padding-right:6px}
+  .right .square,#help{width:31px;height:32px}
+  #help{font-size:0;padding:0;gap:0;border:0}
+  #help:before{content:"?";font-size:15px;width:18px;height:18px;line-height:18px;border:1px solid;border-radius:50%}
+  #help i{display:none}
+  #panel{height:calc(63vw + 90px)}
+  .mapTop{padding-top:12px}
+  .mapBottom{padding-bottom:10px;font-size:11px;flex-wrap:wrap}
+  .legend{gap:11px}
+  .node text{font-size:23px}
+  #zoom button{width:31px;height:32px}
+  .inspector{display:block}
+  .output,.totals{border-top:1px solid var(--rule)}
+  .fields{margin:14px 0}
+  #padNote{min-height:0}
+  #sets{margin:13px 0;gap:12px}
+  .head h2{font-size:17px}
+  #bench{margin:20px auto}
+  #trace .scroll{margin-right:calc(-1 * var(--pad))}
+  #trace td:last-child,#trace th:last-child{padding-right:12px}
+}
+@media(max-width:365px){
+  .logo svg{display:none}
+  .legend{gap:8px}
+  .legend span{gap:4px}
+  #trace .head{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  .switch span:after{transition:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-label="XorMM">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+      <path d="M16 1v30M1 16h30M5.4 5.4l21.2 21.2M26.6 5.4 5.4 26.6" fill="none" stroke="currentColor" stroke-width="4.6"/>
+    </svg>
+    <span>xormm<b>.</b></span>
+  </div>
+  <nav aria-label="Views">
+    <button id="explore" aria-pressed="true">Explorer</button>
+    <button id="metrics" aria-pressed="false">Benchmarks</button>
+  </nav>
+  <div class="right">
+    <button id="theme" class="square" aria-label="Dark mode"></button>
+    <button id="help">How it works<i data-icon="upRight"></i></button>
+  </div>
+</header>
+<main>
+  <div id="failure" role="alert" hidden></div>
+  <div id="explorer">
+    <aside class="inspector">
+      <div class="settings">
+        <h1>Friends of friends</h1>
+        <p>Choose a person to see who’s two hops away.</p>
+        <div class="fields">
+          <div><label for="network">Graph</label><div class="picker"><select id="network"></select><i data-icon="down"></i></div></div>
+          <div><label for="source">Start at</label><div class="picker"><select id="source"></select><i data-icon="down"></i></div></div>
+        </div>
+        <label class="switch">Pad the second round<input type="checkbox" id="pad" checked><span></span></label>
+        <p id="padNote"></p>
+      </div>
+      <section class="output">
+        <h2>Client results</h2>
+        <div id="sets" aria-live="polite"></div>
+        <div id="verified" hidden><i data-icon="tick"></i>Matches the plaintext graph</div>
+      </section>
+      <div class="totals">
+        <h3>Per search</h3>
+        <div id="cost"></div>
+      </div>
+    </aside>
+    <section id="panel" aria-label="Graph">
+      <div class="mapTop">
+        <div><h2 id="graphName"></h2><span id="scale"></span></div>
+        <div id="zoom">
+          <button class="square" id="minus" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+          <button class="square" id="plus" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+          <button class="square" id="fit" title="Reset view" aria-label="Reset view"><i data-icon="focus"></i></button>
+          <button class="square" id="expand" title="Expand graph" aria-label="Expand graph"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+      <svg id="graph" viewBox="0 0 756 418" aria-label="Select any node to start a new search."></svg>
+      <div class="mapBottom">
+        <div class="legend"><span class="origin">Start</span><span class="direct">1 hop</span><span class="second">2 hops</span><span class="other">Other</span></div>
+        <div id="route" aria-live="polite"></div>
+      </div>
+    </section>
+    <section id="trace">
+      <div class="head">
+        <h2>Server trace</h2>
+        <span id="traceMode"></span>
+        <button id="compare" class="primary" aria-pressed="false"><i data-icon="repeat"></i><span>Compare runs</span></button>
+      </div>
+      <div class="scroll"><table><thead><tr><th>Request</th><th>Token fingerprints</th><th>Reads</th><th>Blocks</th><th>Response</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="foot" id="hint"></div>
+      <div class="foot" id="explain" aria-live="polite" hidden></div>
+    </section>
+  </div>
+  <div id="bench" hidden>
+    <h1>Benchmarks</h1>
+    <p>Local measurements from an Apple M2 with 8 GB of memory.</p>
+    <div id="benchContent"></div>
+  </div>
+</main>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="head"><h2 id="guideTitle">How it works</h2><button class="square" id="close" aria-label="Close"><i data-icon="close"></i></button></div>
+  <div class="body">
+    <h3>Try the four-person graph</h3>
+    <p>Choose Four friends and start at D. D knows A. A knows B, C and D. Drop D from the list and you’re left with B and C. Hover over B to see the path.</p>
+    <h3>What does the server see?</h3>
+    <p>For each token, the server returns as many encrypted blocks as the largest friend list. The client decrypts them and drops invalid entries. The trace shows short hashes of the tokens.</p>
+    <p>In round two, the client sends one token per friend. Padding adds random tokens so the request count stays the same for everyone.</p>
+    <h3>What happens if you search twice?</h3>
+    <p>Turn padding on and choose Compare runs. A’s token repeats. The two random tokens change. Now swap A and D and compare D again. Three tokens repeat, so the server can infer that D has three friends.</p>
+    <p id="sourceInfo"></p>
+  </div>
+</dialog>
+<script>const data={"replay":true,"width":36,"networks":{"circle":{"title":"Social circle","layout":{"D":[365,195],"A":[222,127],"E":[514,116],"H":[409,306],"B":[95,188],"C":[316,55],"F":[639,183],"G":[555,278],"I":[259,306],"J":[108,301],"K":[85,67],"L":[671,58],"M":[675,314],"N":[510,369]},"limit":5,"slots":78,"edges":["AB","AC","AD","BJ","BK","CE","CK","DE","DH","EF","EG","EL","FL","GH","GM","GN","HI","HN","IJ"],"runs":{"D0":{"first":{"direct":["A","E","H"],"answer":["B","C","F","G","I","L","N"],"rounds":[{"tokens":["8babd24f"],"blocks":5,"reads":15},{"tokens":["21c0d84b","3c82514e","b68b61b3"],"blocks":15,"reads":45}]},"repeat":{"direct":["A","E","H"],"answer":["B","C","F","G","I","L","N"],"rounds":[{"tokens":["8babd24f"],"blocks":5,"reads":15},{"tokens":["21c0d84b","b68b61b3","3c82514e"],"blocks":15,"reads":45}]},"overlap":3,"common":[[0,1,2],[0,1,2]]},"D1":{"first":{"direct":["A","E","H"],"answer":["B","C","F","G","I","L","N"],"rounds":[{"tokens":["8babd24f"],"blocks":5,"reads":15},{"tokens":["3c82514e","b68b61b3","7f32581e","aac1994b","21c0d84b"],"blocks":25,"reads":75}]},"repeat":{"direct":["A","E","H"],"answer":["B","C","F","G","I","L","N"],"rounds":[{"tokens":["8babd24f"],"blocks":5,"reads":15},{"tokens":["21c0d84b","e9600938","b68b61b3","2575cd83","3c82514e"],"blocks":25,"reads":75}]},"overlap":3,"common":[[0,1,4],[0,2,4]]},"A0":{"first":{"direct":["B","C","D"],"answer":["E","H","J","K"],"rounds":[{"tokens":["21c0d84b"],"blocks":5,"reads":15},{"tokens":["8babd24f","46b66dee","5ec91f9d"],"blocks":15,"reads":45}]},"repeat":{"direct":["B","C","D"],"answer":["E","H","J","K"],"rounds":[{"tokens":["21c0d84b"],"blocks":5,"reads":15},{"tokens":["8babd24f","46b66dee","5ec91f9d"],"blocks":15,"reads":45}]},"overlap":3,"common":[[0,1,2],[0,1,2]]},"A1":{"first":{"direct":["B","C","D"],"answer":["E","H","J","K"],"rounds":[{"tokens":["21c0d84b"],"blocks":5,"reads":15},{"tokens":["dbdb2a9f","5ec91f9d","8babd24f","46b66dee","4a28f08c"],"blocks":25,"reads":75}]},"repeat":{"direct":["B","C","D"],"answer":["E","H","J","K"],"rounds":[{"tokens":["21c0d84b"],"blocks":5,"reads":15},{"tokens":["2fa2a757","46b66dee","5ec91f9d","8babd24f","1c560b5c"],"blocks":25,"reads":75}]},"overlap":3,"common":[[1,2,3],[1,2,3]]},"E0":{"first":{"direct":["C","D","F","G","L"],"answer":["A","H","K","M","N"],"rounds":[{"tokens":["3c82514e"],"blocks":5,"reads":15},{"tokens":["841483f0","259a1b28","46b66dee","15fbc89c","8babd24f"],"blocks":25,"reads":75}]},"repeat":{"direct":["C","D","F","G","L"],"answer":["A","H","K","M","N"],"rounds":[{"tokens":["3c82514e"],"blocks":5,"reads":15},{"tokens":["46b66dee","259a1b28","8babd24f","841483f0","15fbc89c"],"blocks":25,"reads":75}]},"overlap":5,"common":[[0,1,2,3,4],[0,1,2,3,4]]},"E1":{"first":{"direct":["C","D","F","G","L"],"answer":["A","H","K","M","N"],"rounds":[{"tokens":["3c82514e"],"blocks":5,"reads":15},{"tokens":["15fbc89c","8babd24f","259a1b28","46b66dee","841483f0"],"blocks":25,"reads":75}]},"repeat":{"direct":["C","D","F","G","L"],"answer":["A","H","K","M","N"],"rounds":[{"tokens":["3c82514e"],"blocks":5,"reads":15},{"tokens":["8babd24f","15fbc89c","841483f0","46b66dee","259a1b28"],"blocks":25,"reads":75}]},"overlap":5,"common":[[0,1,2,3,4],[0,1,2,3,4]]},"H0":{"first":{"direct":["D","G","I","N"],"answer":["A","E","J","M"],"rounds":[{"tokens":["b68b61b3"],"blocks":5,"reads":15},{"tokens":["15fbc89c","8babd24f","9deab632","1954bece"],"blocks":20,"reads":60}]},"repeat":{"direct":["D","G","I","N"],"answer":["A","E","J","M"],"rounds":[{"tokens":["b68b61b3"],"blocks":5,"reads":15},{"tokens":["9deab632","15fbc89c","8babd24f","1954bece"],"blocks":20,"reads":60}]},"overlap":4,"common":[[0,1,2,3],[0,1,2,3]]},"H1":{"first":{"direct":["D","G","I","N"],"answer":["A","E","J","M"],"rounds":[{"tokens":["b68b61b3"],"blocks":5,"reads":15},{"tokens":["1954bece","7f0c4140","8babd24f","9deab632","15fbc89c"],"blocks":25,"reads":75}]},"repeat":{"direct":["D","G","I","N"],"answer":["A","E","J","M"],"rounds":[{"tokens":["b68b61b3"],"blocks":5,"reads":15},{"tokens":["8babd24f","15fbc89c","9deab632","1954bece","ac21f339"],"blocks":25,"reads":75}]},"overlap":4,"common":[[0,2,3,4],[0,1,2,3]]},"B0":{"first":{"direct":["A","J","K"],"answer":["C","D","I"],"rounds":[{"tokens":["5ec91f9d"],"blocks":5,"reads":15},{"tokens":["21c0d84b","a809e477","29356204"],"blocks":15,"reads":45}]},"repeat":{"direct":["A","J","K"],"answer":["C","D","I"],"rounds":[{"tokens":["5ec91f9d"],"blocks":5,"reads":15},{"tokens":["29356204","21c0d84b","a809e477"],"blocks":15,"reads":45}]},"overlap":3,"common":[[0,1,2],[0,1,2]]},"B1":{"first":{"direct":["A","J","K"],"answer":["C","D","I"],"rounds":[{"tokens":["5ec91f9d"],"blocks":5,"reads":15},{"tokens":["53b3dc5a","29356204","7bcae463","21c0d84b","a809e477"],"blocks":25,"reads":75}]},"repeat":{"direct":["A","J","K"],"answer":["C","D","I"],"rounds":[{"tokens":["5ec91f9d"],"blocks":5,"reads":15},{"tokens":["13091976","a809e477","21c0d84b","29356204","77fed4d3"],"blocks":25,"reads":75}]},"overlap":3,"common":[[1,3,4],[1,2,3]]},"C0":{"first":{"direct":["A","E","K"],"answer":["B","D","F","G","L"],"rounds":[{"tokens":["46b66dee"],"blocks":5,"reads":15},{"tokens":["21c0d84b","3c82514e","29356204"],"blocks":15,"reads":45}]},"repeat":{"direct":["A","E","K"],"answer":["B","D","F","G","L"],"rounds":[{"tokens":["46b66dee"],"blocks":5,"reads":15},{"tokens":["29356204","3c82514e","21c0d84b"],"blocks":15,"reads":45}]},"overlap":3,"common":[[0,1,2],[0,1,2]]},"C1":{"first":{"direct":["A","E","K"],"answer":["B","D","F","G","L"],"rounds":[{"tokens":["46b66dee"],"blocks":5,"reads":15},{"tokens":["29356204","21c0d84b","13e8eb16","3c82514e","caab184d"],"blocks":25,"reads":75}]},"repeat":{"direct":["A","E","K"],"answer":["B","D","F","G","L"],"rounds":[{"tokens":["46b66dee"],"blocks":5,"reads":15},{"tokens":["29356204","ca7e2a0a","21c0d84b","3c82514e","b7e60a3d"],"blocks":25,"reads":75}]},"overlap":3,"common":[[0,1,3],[0,2,3]]},"F0":{"first":{"direct":["E","L"],"answer":["C","D","G"],"rounds":[{"tokens":["259a1b28"],"blocks":5,"reads":15},{"tokens":["3c82514e","841483f0"],"blocks":10,"reads":30}]},"repeat":{"direct":["E","L"],"answer":["C","D","G"],"rounds":[{"tokens":["259a1b28"],"blocks":5,"reads":15},{"tokens":["3c82514e","841483f0"],"blocks":10,"reads":30}]},"overlap":2,"common":[[0,1],[0,1]]},"F1":{"first":{"direct":["E","L"],"answer":["C","D","G"],"rounds":[{"tokens":["259a1b28"],"blocks":5,"reads":15},{"tokens":["dd25d81d","72943bd1","841483f0","3c82514e","4c66fd28"],"blocks":25,"reads":75}]},"repeat":{"direct":["E","L"],"answer":["C","D","G"],"rounds":[{"tokens":["259a1b28"],"blocks":5,"reads":15},{"tokens":["841483f0","38c83773","3c82514e","a0b0648d","86168bc8"],"blocks":25,"reads":75}]},"overlap":2,"common":[[2,3],[0,2]]},"G0":{"first":{"direct":["E","H","M","N"],"answer":["C","D","F","I","L"],"rounds":[{"tokens":["15fbc89c"],"blocks":5,"reads":15},{"tokens":["1954bece","7122fbf8","b68b61b3","3c82514e"],"blocks":20,"reads":60}]},"repeat":{"direct":["E","H","M","N"],"answer":["C","D","F","I","L"],"rounds":[{"tokens":["15fbc89c"],"blocks":5,"reads":15},{"tokens":["7122fbf8","b68b61b3","1954bece","3c82514e"],"blocks":20,"reads":60}]},"overlap":4,"common":[[0,1,2,3],[0,1,2,3]]},"G1":{"first":{"direct":["E","H","M","N"],"answer":["C","D","F","I","L"],"rounds":[{"tokens":["15fbc89c"],"blocks":5,"reads":15},{"tokens":["3c82514e","918ab039","1954bece","b68b61b3","7122fbf8"],"blocks":25,"reads":75}]},"repeat":{"direct":["E","H","M","N"],"answer":["C","D","F","I","L"],"rounds":[{"tokens":["15fbc89c"],"blocks":5,"reads":15},{"tokens":["1954bece","7122fbf8","3c82514e","b68b61b3","3cf17423"],"blocks":25,"reads":75}]},"overlap":4,"common":[[0,2,3,4],[0,1,2,3]]},"I0":{"first":{"direct":["H","J"],"answer":["B","D","G","N"],"rounds":[{"tokens":["9deab632"],"blocks":5,"reads":15},{"tokens":["a809e477","b68b61b3"],"blocks":10,"reads":30}]},"repeat":{"direct":["H","J"],"answer":["B","D","G","N"],"rounds":[{"tokens":["9deab632"],"blocks":5,"reads":15},{"tokens":["b68b61b3","a809e477"],"blocks":10,"reads":30}]},"overlap":2,"common":[[0,1],[0,1]]},"I1":{"first":{"direct":["H","J"],"answer":["B","D","G","N"],"rounds":[{"tokens":["9deab632"],"blocks":5,"reads":15},{"tokens":["a809e477","b68b61b3","42c036f4","580f561e","7b19a8a9"],"blocks":25,"reads":75}]},"repeat":{"direct":["H","J"],"answer":["B","D","G","N"],"rounds":[{"tokens":["9deab632"],"blocks":5,"reads":15},{"tokens":["b68b61b3","81ae8669","f77c8789","a809e477","a9ba078b"],"blocks":25,"reads":75}]},"overlap":2,"common":[[0,1],[0,3]]},"J0":{"first":{"direct":["B","I"],"answer":["A","H","K"],"rounds":[{"tokens":["a809e477"],"blocks":5,"reads":15},{"tokens":["5ec91f9d","9deab632"],"blocks":10,"reads":30}]},"repeat":{"direct":["B","I"],"answer":["A","H","K"],"rounds":[{"tokens":["a809e477"],"blocks":5,"reads":15},{"tokens":["9deab632","5ec91f9d"],"blocks":10,"reads":30}]},"overlap":2,"common":[[0,1],[0,1]]},"J1":{"first":{"direct":["B","I"],"answer":["A","H","K"],"rounds":[{"tokens":["a809e477"],"blocks":5,"reads":15},{"tokens":["848d7f8b","5ec91f9d","000b12d0","ff1a5723","9deab632"],"blocks":25,"reads":75}]},"repeat":{"direct":["B","I"],"answer":["A","H","K"],"rounds":[{"tokens":["a809e477"],"blocks":5,"reads":15},{"tokens":["9deab632","7333e3ac","5ec91f9d","ebf8d2ec","56d6bd80"],"blocks":25,"reads":75}]},"overlap":2,"common":[[1,4],[0,2]]},"K0":{"first":{"direct":["B","C"],"answer":["A","E","J"],"rounds":[{"tokens":["29356204"],"blocks":5,"reads":15},{"tokens":["5ec91f9d","46b66dee"],"blocks":10,"reads":30}]},"repeat":{"direct":["B","C"],"answer":["A","E","J"],"rounds":[{"tokens":["29356204"],"blocks":5,"reads":15},{"tokens":["46b66dee","5ec91f9d"],"blocks":10,"reads":30}]},"overlap":2,"common":[[0,1],[0,1]]},"K1":{"first":{"direct":["B","C"],"answer":["A","E","J"],"rounds":[{"tokens":["29356204"],"blocks":5,"reads":15},{"tokens":["5ec91f9d","88b42440","1e2e6023","46b66dee","f810fb63"],"blocks":25,"reads":75}]},"repeat":{"direct":["B","C"],"answer":["A","E","J"],"rounds":[{"tokens":["29356204"],"blocks":5,"reads":15},{"tokens":["2eabe2d8","4bf06d41","46b66dee","5ec91f9d","ca01eaa3"],"blocks":25,"reads":75}]},"overlap":2,"common":[[0,3],[2,3]]},"L0":{"first":{"direct":["E","F"],"answer":["C","D","G"],"rounds":[{"tokens":["841483f0"],"blocks":5,"reads":15},{"tokens":["3c82514e","259a1b28"],"blocks":10,"reads":30}]},"repeat":{"direct":["E","F"],"answer":["C","D","G"],"rounds":[{"tokens":["841483f0"],"blocks":5,"reads":15},{"tokens":["3c82514e","259a1b28"],"blocks":10,"reads":30}]},"overlap":2,"common":[[0,1],[0,1]]},"L1":{"first":{"direct":["E","F"],"answer":["C","D","G"],"rounds":[{"tokens":["841483f0"],"blocks":5,"reads":15},{"tokens":["259a1b28","3eeebfe4","fe6bfb7f","3c82514e","e0442e14"],"blocks":25,"reads":75}]},"repeat":{"direct":["E","F"],"answer":["C","D","G"],"rounds":[{"tokens":["841483f0"],"blocks":5,"reads":15},{"tokens":["3c82514e","0ebedc31","81188903","0a0cafed","259a1b28"],"blocks":25,"reads":75}]},"overlap":2,"common":[[0,3],[0,4]]},"M0":{"first":{"direct":["G"],"answer":["E","H","N"],"rounds":[{"tokens":["7122fbf8"],"blocks":5,"reads":15},{"tokens":["15fbc89c"],"blocks":5,"reads":15}]},"repeat":{"direct":["G"],"answer":["E","H","N"],"rounds":[{"tokens":["7122fbf8"],"blocks":5,"reads":15},{"tokens":["15fbc89c"],"blocks":5,"reads":15}]},"overlap":1,"common":[[0],[0]]},"M1":{"first":{"direct":["G"],"answer":["E","H","N"],"rounds":[{"tokens":["7122fbf8"],"blocks":5,"reads":15},{"tokens":["95548236","d11eaa30","15fbc89c","36a61988","974b1264"],"blocks":25,"reads":75}]},"repeat":{"direct":["G"],"answer":["E","H","N"],"rounds":[{"tokens":["7122fbf8"],"blocks":5,"reads":15},{"tokens":["98cc480a","15fbc89c","f0b13a93","66e6e895","2b4e078d"],"blocks":25,"reads":75}]},"overlap":1,"common":[[2],[1]]},"N0":{"first":{"direct":["G","H"],"answer":["D","E","I","M"],"rounds":[{"tokens":["1954bece"],"blocks":5,"reads":15},{"tokens":["15fbc89c","b68b61b3"],"blocks":10,"reads":30}]},"repeat":{"direct":["G","H"],"answer":["D","E","I","M"],"rounds":[{"tokens":["1954bece"],"blocks":5,"reads":15},{"tokens":["15fbc89c","b68b61b3"],"blocks":10,"reads":30}]},"overlap":2,"common":[[0,1],[0,1]]},"N1":{"first":{"direct":["G","H"],"answer":["D","E","I","M"],"rounds":[{"tokens":["1954bece"],"blocks":5,"reads":15},{"tokens":["15fbc89c","ee3bcd4b","b68b61b3","f0c1489b","b734e25e"],"blocks":25,"reads":75}]},"repeat":{"direct":["G","H"],"answer":["D","E","I","M"],"rounds":[{"tokens":["1954bece"],"blocks":5,"reads":15},{"tokens":["ec6dc7ff","11c99266","15fbc89c","f39d94a6","b68b61b3"],"blocks":25,"reads":75}]},"overlap":2,"common":[[0,2],[2,4]]}}},"toy":{"title":"Four friends","layout":{"A":[365,180],"B":[206,305],"C":[524,305],"D":[365,52]},"limit":3,"slots":42,"edges":["AB","AC","AD","BC"],"runs":{"A0":{"first":{"direct":["B","C","D"],"answer":[],"rounds":[{"tokens":["c1a97dcd"],"blocks":3,"reads":9},{"tokens":["b73b3cda","3de5de62","a70050c6"],"blocks":9,"reads":27}]},"repeat":{"direct":["B","C","D"],"answer":[],"rounds":[{"tokens":["c1a97dcd"],"blocks":3,"reads":9},{"tokens":["a70050c6","3de5de62","b73b3cda"],"blocks":9,"reads":27}]},"overlap":3,"common":[[0,1,2],[0,1,2]]},"A1":{"first":{"direct":["B","C","D"],"answer":[],"rounds":[{"tokens":["c1a97dcd"],"blocks":3,"reads":9},{"tokens":["3de5de62","b73b3cda","a70050c6"],"blocks":9,"reads":27}]},"repeat":{"direct":["B","C","D"],"answer":[],"rounds":[{"tokens":["c1a97dcd"],"blocks":3,"reads":9},{"tokens":["b73b3cda","a70050c6","3de5de62"],"blocks":9,"reads":27}]},"overlap":3,"common":[[0,1,2],[0,1,2]]},"B0":{"first":{"direct":["A","C"],"answer":["D"],"rounds":[{"tokens":["3de5de62"],"blocks":3,"reads":9},{"tokens":["a70050c6","c1a97dcd"],"blocks":6,"reads":18}]},"repeat":{"direct":["A","C"],"answer":["D"],"rounds":[{"tokens":["3de5de62"],"blocks":3,"reads":9},{"tokens":["a70050c6","c1a97dcd"],"blocks":6,"reads":18}]},"overlap":2,"common":[[0,1],[0,1]]},"B1":{"first":{"direct":["A","C"],"answer":["D"],"rounds":[{"tokens":["3de5de62"],"blocks":3,"reads":9},{"tokens":["a787ea9a","a70050c6","c1a97dcd"],"blocks":9,"reads":27}]},"repeat":{"direct":["A","C"],"answer":["D"],"rounds":[{"tokens":["3de5de62"],"blocks":3,"reads":9},{"tokens":["a70050c6","c1a97dcd","7c071d48"],"blocks":9,"reads":27}]},"overlap":2,"common":[[1,2],[0,1]]},"C0":{"first":{"direct":["A","B"],"answer":["D"],"rounds":[{"tokens":["a70050c6"],"blocks":3,"reads":9},{"tokens":["c1a97dcd","3de5de62"],"blocks":6,"reads":18}]},"repeat":{"direct":["A","B"],"answer":["D"],"rounds":[{"tokens":["a70050c6"],"blocks":3,"reads":9},{"tokens":["3de5de62","c1a97dcd"],"blocks":6,"reads":18}]},"overlap":2,"common":[[0,1],[0,1]]},"C1":{"first":{"direct":["A","B"],"answer":["D"],"rounds":[{"tokens":["a70050c6"],"blocks":3,"reads":9},{"tokens":["3de5de62","3300e8d8","c1a97dcd"],"blocks":9,"reads":27}]},"repeat":{"direct":["A","B"],"answer":["D"],"rounds":[{"tokens":["a70050c6"],"blocks":3,"reads":9},{"tokens":["c1a97dcd","96791c5f","3de5de62"],"blocks":9,"reads":27}]},"overlap":2,"common":[[0,2],[0,2]]},"D0":{"first":{"direct":["A"],"answer":["B","C"],"rounds":[{"tokens":["b73b3cda"],"blocks":3,"reads":9},{"tokens":["c1a97dcd"],"blocks":3,"reads":9}]},"repeat":{"direct":["A"],"answer":["B","C"],"rounds":[{"tokens":["b73b3cda"],"blocks":3,"reads":9},{"tokens":["c1a97dcd"],"blocks":3,"reads":9}]},"overlap":1,"common":[[0],[0]]},"D1":{"first":{"direct":["A"],"answer":["B","C"],"rounds":[{"tokens":["b73b3cda"],"blocks":3,"reads":9},{"tokens":["30014af9","6a0c12d2","c1a97dcd"],"blocks":9,"reads":27}]},"repeat":{"direct":["A"],"answer":["B","C"],"rounds":[{"tokens":["b73b3cda"],"blocks":3,"reads":9},{"tokens":["c1a97dcd","cc7aee0c","9af7d894"],"blocks":9,"reads":27}]},"overlap":1,"common":[[2],[0]]}}},"swap":{"title":"Four friends \u00b7 A/D swapped","layout":{"A":[365,52],"B":[206,305],"C":[524,305],"D":[365,180]},"limit":3,"slots":42,"edges":["AD","BC","BD","CD"],"runs":{"A0":{"first":{"direct":["D"],"answer":["B","C"],"rounds":[{"tokens":["dd6cda87"],"blocks":3,"reads":9},{"tokens":["0cf64fe7"],"blocks":3,"reads":9}]},"repeat":{"direct":["D"],"answer":["B","C"],"rounds":[{"tokens":["dd6cda87"],"blocks":3,"reads":9},{"tokens":["0cf64fe7"],"blocks":3,"reads":9}]},"overlap":1,"common":[[0],[0]]},"A1":{"first":{"direct":["D"],"answer":["B","C"],"rounds":[{"tokens":["dd6cda87"],"blocks":3,"reads":9},{"tokens":["6416f52e","53d1c0d8","0cf64fe7"],"blocks":9,"reads":27}]},"repeat":{"direct":["D"],"answer":["B","C"],"rounds":[{"tokens":["dd6cda87"],"blocks":3,"reads":9},{"tokens":["0cf64fe7","bc36e9d4","5d4f0191"],"blocks":9,"reads":27}]},"overlap":1,"common":[[2],[0]]},"B0":{"first":{"direct":["C","D"],"answer":["A"],"rounds":[{"tokens":["2575e06c"],"blocks":3,"reads":9},{"tokens":["a30ba65d","0cf64fe7"],"blocks":6,"reads":18}]},"repeat":{"direct":["C","D"],"answer":["A"],"rounds":[{"tokens":["2575e06c"],"blocks":3,"reads":9},{"tokens":["a30ba65d","0cf64fe7"],"blocks":6,"reads":18}]},"overlap":2,"common":[[0,1],[0,1]]},"B1":{"first":{"direct":["C","D"],"answer":["A"],"rounds":[{"tokens":["2575e06c"],"blocks":3,"reads":9},{"tokens":["0cf64fe7","a30ba65d","b375a009"],"blocks":9,"reads":27}]},"repeat":{"direct":["C","D"],"answer":["A"],"rounds":[{"tokens":["2575e06c"],"blocks":3,"reads":9},{"tokens":["a30ba65d","bdf4bf71","0cf64fe7"],"blocks":9,"reads":27}]},"overlap":2,"common":[[0,1],[0,2]]},"C0":{"first":{"direct":["B","D"],"answer":["A"],"rounds":[{"tokens":["a30ba65d"],"blocks":3,"reads":9},{"tokens":["0cf64fe7","2575e06c"],"blocks":6,"reads":18}]},"repeat":{"direct":["B","D"],"answer":["A"],"rounds":[{"tokens":["a30ba65d"],"blocks":3,"reads":9},{"tokens":["0cf64fe7","2575e06c"],"blocks":6,"reads":18}]},"overlap":2,"common":[[0,1],[0,1]]},"C1":{"first":{"direct":["B","D"],"answer":["A"],"rounds":[{"tokens":["a30ba65d"],"blocks":3,"reads":9},{"tokens":["2575e06c","bdd8063a","0cf64fe7"],"blocks":9,"reads":27}]},"repeat":{"direct":["B","D"],"answer":["A"],"rounds":[{"tokens":["a30ba65d"],"blocks":3,"reads":9},{"tokens":["dbdeafcf","2575e06c","0cf64fe7"],"blocks":9,"reads":27}]},"overlap":2,"common":[[0,2],[1,2]]},"D0":{"first":{"direct":["A","B","C"],"answer":[],"rounds":[{"tokens":["0cf64fe7"],"blocks":3,"reads":9},{"tokens":["2575e06c","dd6cda87","a30ba65d"],"blocks":9,"reads":27}]},"repeat":{"direct":["A","B","C"],"answer":[],"rounds":[{"tokens":["0cf64fe7"],"blocks":3,"reads":9},{"tokens":["a30ba65d","dd6cda87","2575e06c"],"blocks":9,"reads":27}]},"overlap":3,"common":[[0,1,2],[0,1,2]]},"D1":{"first":{"direct":["A","B","C"],"answer":[],"rounds":[{"tokens":["0cf64fe7"],"blocks":3,"reads":9},{"tokens":["a30ba65d","dd6cda87","2575e06c"],"blocks":9,"reads":27}]},"repeat":{"direct":["A","B","C"],"answer":[],"rounds":[{"tokens":["0cf64fe7"],"blocks":3,"reads":9},{"tokens":["2575e06c","dd6cda87","a30ba65d"],"blocks":9,"reads":27}]},"overlap":3,"common":[[0,1,2],[0,1,2]]}}}},"benchmark":{"m":4039,"n":176468,"limit":1045,"table_bytes":7815204,"padded_bytes":151947180,"one":11.633667000005232,"two":11813.710541999995,"setup":3118.047582999999,"checks":[4039,3],"mismatches":0},"costs":[[1,0.01725000000002419,0.045167000000012614],[2,0.028457999999953465,0.10175000000001155],[4,0.08862499999995332,0.26845799999997144],[8,0.09362499999998608,0.9322079999999344],[16,0.18574999999998454,3.3598330000000898],[32,0.36483300000000884,11.903999999999915],[64,0.6910829999999812,45.11079200000001],[128,1.4310830000003882,204.34837500000037]]};
+"use strict";
+const $ = id => document.getElementById(id);
+const paths = {
+  moon:"M20 14a8.5 8.5 0 0 1-10-10 9 9 0 1 0 10 10Z",
+  sun:"M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5",
+  tick:"M4 12l5 5L20 6",
+  upRight:"M6 18 18 6M6 6h12v12",
+  network:"M4 6h16M4 12h16M4 18h16",
+  layers:"m2 7 10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  repeat:"M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6 M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6",
+  down:"m6 9 6 6 6-6",
+  expand:"M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6",
+  focus:"M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  plus:"M5 12h14M12 5v14",minus:"M5 12h14",close:"M6 6l12 12M6 18 18 6",
+  send:"M2 10 22 2 14 22 10 14zM10 14 22 2",
+  bytes:"M3 15v5h18v-5M12 3v12m-5-5 5 5 5-5",
+};
+function icon(key) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[key]+'"/></svg>';
+}
+document.querySelectorAll('i[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon));
+const num=n=>n.toLocaleString("en-US");
+const item=(label,value,key)=>'<div class="item"><i>'+icon(key)+'</i>'+label+'<strong>'+value+'</strong></div>';
+let network, run, comparing=false, request=0;
+let zoom=1, tx=0, ty=0, drag;
+const source=()=>$("source").value;
+const padded=()=>$("pad").checked;
+function changeGraph() {
+  network=data.networks[$("network").value];
+  $("graphName").textContent=network.title;
+  const nodes=Object.keys(network.layout).sort();
+  const previous=source();
+  $("source").replaceChildren(...nodes.map(v=>new Option(v,v)));
+  $("source").value=nodes.includes(previous)?previous:"D";
+  $("scale").textContent=nodes.length+" nodes · "+network.edges.length+" edges";
+  resetView();
+  load();
+}
+function selectNode(v){
+  $("source").value=v;
+  load();
+}
+async function load(){
+  const seq=++request, name=$("network").value, v=source(), pad=Number(padded());
+  comparing=false;
+  $("failure").hidden=true;
+  $("verified").hidden=true;
+  $("compare").disabled=true;
+  try {
+    let result;
+    if(data.replay) result=network.runs[v+pad];
+    else {
+      const resp=await fetch("/query?"+new URLSearchParams({graph:name,source:v,padded:pad}));
+      if(!resp.ok) throw Error("Query failed");
+      result=await resp.json();
+    }
+    if(seq!==request) return;
+    run=result;
+    drawGraph();
+    renderResults();
+    renderTrace();
+    highlight();
+    $("verified").hidden=false;
+    $("compare").disabled=false;
+  } catch(err) {
+    if(seq!==request) return;
+    ["sets","cost","graph","rows","hint","explain","padNote","route"].forEach(id=>$(id).replaceChildren());
+    $("failure").textContent="Could not load this query. Check the Python app and select a source again.";
+    $("failure").hidden=false;
+    console.error(err);
+  }
+}
+function drawGraph(){
+  const {direct,answer}=run.first, pos=network.layout;
+  const role=v=>v===source()?"origin":direct.includes(v)?"direct":answer.includes(v)?"second":"other";
+  const edges=network.edges.map(([a,b])=>{
+    const roles=[role(a),role(b)];
+    const cls=roles.includes("origin")?"first":roles.includes("direct")&&roles.includes("second")?"next":"";
+    return '<line data-edge="'+a+b+'" class="edge '+cls+'" x1="'+pos[a][0]+'" y1="'+pos[a][1]+'" x2="'+pos[b][0]+'" y2="'+pos[b][1]+'"/>';
+  });
+  const nodes=Object.entries(pos).map(([v,[x,y]])=>{
+    const active=v===source();
+    return '<g class="node '+role(v)+'" data-v="'+v+'" role="button" tabindex="0" aria-label="Use '+v+' as source" aria-pressed="'+active+'" transform="translate('+x+' '+y+')">'+
+      (active?'<circle class="halo" r="38"/>':'')+'<circle class="core" r="'+(active?28:23)+'"/><text y="1">'+v+'</text></g>';
+  });
+  $("graph").innerHTML='<g id="map">'+edges.join("")+nodes.join("")+'</g>';
+  transform();
+}
+function transform(){
+  tx=Math.max(-370*zoom,Math.min(370*zoom,tx));
+  ty=Math.max(-195*zoom,Math.min(195*zoom,ty));
+  $("map")?.setAttribute("transform","translate("+(378+tx)+" "+(209+ty)+") scale("+zoom+") translate(-378 -209)");
+  $("minus").disabled=zoom<=.6;
+  $("plus").disabled=zoom>=2.6;
+  $("graph").style.touchAction=zoom>1?"none":"pan-y";
+}
+function resetView(){zoom=1;tx=ty=0;transform()}
+$("plus").onclick=()=>{zoom=Math.min(2.6,zoom*1.25);transform()};
+$("minus").onclick=()=>{zoom=Math.max(.6,zoom/1.25);transform()};
+$("fit").onclick=resetView;
+const svg=$("graph");
+svg.onpointerdown=e=>{
+  if(e.button!==0) return;
+  drag={x:e.clientX,y:e.clientY,tx,ty,v:e.target.closest(".node")?.dataset.v};
+  svg.setPointerCapture(e.pointerId);
+};
+svg.onpointermove=e=>{
+  if(!drag) return;
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)<5) return;
+  drag.moved=true;
+  const scale=svg.getScreenCTM().a;
+  tx=drag.tx+dx/scale; ty=drag.ty+dy/scale; transform();
+};
+svg.onpointerup=()=>{if(drag?.v&&!drag.moved)selectNode(drag.v);drag=null};
+svg.onpointercancel=()=>drag=null;
+svg.onkeydown=e=>{
+  if(["Enter"," "].includes(e.key)&&e.target.dataset.v){
+    e.preventDefault();
+    const v=e.target.dataset.v;
+    selectNode(v);
+    $("source").focus();
+  }
+};
+// Highlight one shortest route in the client's graph without issuing another query.
+function highlight(v){
+  if(!run) return;
+  const start=source();
+  const connected=(a,b)=>network.edges.includes(a+b)||network.edges.includes(b+a);
+  let route=[], caption="Hover over a node to see its path";
+  if(v===start){
+    caption=start+" is the starting point";
+  }else if(v){
+    if(connected(start,v)) route=[start,v];
+    else if(run.first.answer.includes(v)){
+      const via=run.first.direct.find(b=>connected(b,v));
+      route=[start,via,v];
+    }
+    caption=route.length?route.join(" → "):v+" is more than two hops away";
+  }
+  $("route").textContent=caption;
+  $("route").classList.toggle("active",!!v);
+  document.querySelectorAll(".node,.tag").forEach(node=>{
+    const active=route.includes(node.dataset.v);
+    node.classList.toggle("lit",node.dataset.v===v);
+    node.classList.toggle("dim",route.length>0&&!active);
+  });
+  document.querySelectorAll(".edge").forEach(edge=>{
+    const [a,b]=edge.dataset.edge;
+    const onPath=route.some((from,i)=>from===a&&route[i+1]===b||from===b&&route[i+1]===a);
+    edge.classList.toggle("dim",route.length>0&&!onPath);
+    edge.classList.toggle("lit",onPath);
+  });
+}
+for(const root of [svg,$("sets")]){
+  for(const event of ["pointerover","focusin"]){
+    root.addEventListener(event,e=>{
+      const v=e.target.closest("[data-v]")?.dataset.v;
+      if(v&&!drag) highlight(v);
+    });
+  }
+  for(const event of ["pointerout","focusout"]){
+    root.addEventListener(event,e=>{
+      if(e.target.closest("[data-v]")) highlight();
+    });
+  }
+}
+function expand(){
+  const large=$("panel").classList.toggle("large");
+  $("expand").innerHTML="<i>"+icon(large?"close":"expand")+"</i>";
+  $("expand").title=large?"Close expanded graph":"Expand graph";
+  $("expand").setAttribute("aria-label",$("expand").title);
+}
+$("expand").onclick=expand;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("panel").classList.contains("large"))expand()});
+function renderResults(){
+  const {direct,answer,rounds}=run.first;
+  function group(label,values,cls){
+    return '<div><div class="setTitle">'+label+' <small>'+values.length+'</small></div><div class="tags">'+
+      (values.map(v=>'<button title="Use '+v+' as source" class="tag '+cls+'" data-v="'+v+'">'+v+'</button>').join("")||'<span class="empty">No matches</span>')+'</div></div>';
+  }
+  $("sets").innerHTML=group("Direct neighbors",direct,"direct")+group("Exactly two hops away",answer,"second");
+  const extra=rounds[1].tokens.length-direct.length;
+  $("padNote").textContent=!padded()?"One token goes out for each friend.":extra?
+    extra+" random "+(extra===1?"token brings":"tokens bring")+" the second round to "+network.limit+" tokens.":
+    source()+" already has "+network.limit+" friends. No extra tokens are needed.";
+  const blocks=rounds[0].blocks+rounds[1].blocks;
+  $("cost").innerHTML=item("Tokens sent",rounds[0].tokens.length+rounds[1].tokens.length,"send")+
+    item("Blocks returned",blocks,"layers")+item("Response size",num(blocks*data.width)+" B","bytes");
+}
+$("sets").onclick=e=>{if(e.target.dataset.v)selectNode(e.target.dataset.v)};
+function renderTrace(){
+  const {first,repeat,common,overlap}=run;
+  const row=(name,r,indices=[])=>'<tr><td>'+name+'</td><td>'+
+    r.tokens.map((t,i)=>'<code class="'+(indices.includes(i)?"shared":"")+'">'+t+'</code>').join("")+
+    '</td><td>'+r.reads+'</td><td>'+r.blocks+'</td><td>'+num(r.blocks*data.width)+' B</td></tr>';
+  $("rows").innerHTML=comparing?
+    row("Run 1 · Round 2",first.rounds[1],common[0])+row("Run 2 · Round 2",repeat.rounds[1],common[1]):
+    row("Round 1",first.rounds[0])+row("Round 2",first.rounds[1]);
+  $("compare").querySelector("span").textContent=comparing?"Back to rounds":"Compare runs";
+  $("compare").setAttribute("aria-pressed",comparing);
+  $("traceMode").textContent=comparing?"Second round only":"Maximum degree "+network.limit;
+  $("explain").hidden=!comparing;
+  $("hint").hidden=comparing;
+  const count=overlap===1?"1 token repeats.":overlap+" tokens repeat.";
+  $("explain").innerHTML="<strong>"+count+"</strong> "+(padded()?
+    "The server can count "+source()+"’s friends by matching the tokens that appear in both second rounds.":
+    "With padding off, the second round already gives away the number of friends.");
+  $("hint").textContent="Each block is "+data.width+" bytes. The server reads three cells to produce it.";
+}
+function compare(){
+  comparing=!comparing;
+  renderTrace();
+  const target=$("trace");
+  target.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"nearest"});
+}
+$("compare").onclick=compare;
+$("network").onchange=changeGraph;
+$("source").onchange=$("pad").onchange=load;
+function renderBench(){
+  const b=data.benchmark, fraction=b.table_bytes/b.padded_bytes;
+  const bar=(label,n,cls)=>'<div class="line">'+label+'<strong>'+(n/1e6).toFixed(2)+' MB</strong></div><div><span class="'+cls+'" style="width:'+100*n/b.padded_bytes+'%"></span></div>';
+  const card=(title,body)=>'<section class="card"><div class="head"><h2>'+title+'</h2></div>'+body+'</section>';
+  const storage='<div class="body"><p>'+num(b.m)+' vertices · '+num(b.n/2)+' edges · Max degree '+num(b.limit)+'</p><div class="bars">'+
+    bar("XorMM",b.table_bytes,"second")+bar("Padded lists",b.padded_bytes,"origin")+'</div><p>The index uses '+((1-fraction)*100).toFixed(2)+'% less space than the calculated padded baseline at '+data.width+' bytes per block.</p></div>';
+  const times='<div class="body">'+item("Index setup",(b.setup/1000).toFixed(2)+" s","layers")+item("One hop",b.one.toFixed(2)+" ms","network")+
+    item("Padded two hops",(b.two/1000).toFixed(2)+" s","network")+'<p>'+num(b.checks[0])+' one-hop checks and '+b.checks[1]+' sampled two-hop checks. '+b.mismatches+' mismatches. Timing excludes the network.</p></div>';
+  const table='<div class="scroll"><table><thead><tr><th>Max degree</th><th>One hop</th><th>Two hops</th><th>Two-hop response</th></tr></thead><tbody>'+
+    data.costs.map(([d,a,b])=>'<tr><td>'+d+'</td><td>'+a.toFixed(3)+' ms</td><td>'+b.toFixed(3)+' ms</td><td>'+num(d*(1+d)*data.width)+' B</td></tr>').join("")+
+    '</tbody></table></div><div class="foot">Median of 25 queries per size on synthetic graphs with 128 edges and 256 vertices. Padded responses contain ℓ + ℓ² blocks for maximum degree ℓ.</div>';
+  $("benchContent").innerHTML='<div class="columns">'+card("Facebook storage",storage)+card("Facebook median times",times)+'</div>'+card("Query cost by maximum degree",table);
+}
+function view(bench){
+  $("explore").setAttribute("aria-pressed",!bench);
+  $("metrics").setAttribute("aria-pressed",bench);
+  $("bench").hidden=!bench;
+  $("explorer").hidden=bench;
+  document.title="XorMM · "+(bench?"Benchmarks":"Graph explorer");
+}
+$("explore").onclick=()=>view(false);
+$("metrics").onclick=()=>view(true);
+$("help").onclick=()=>$("guide").showModal();
+$("close").onclick=()=>$("guide").close();
+function syncTheme(){
+  const dark=document.documentElement.dataset.theme==="dark";
+  $("theme").innerHTML="<i>"+icon(dark?"sun":"moon")+"</i>";
+  $("theme").setAttribute("aria-pressed",dark);
+  $("theme").title=dark?"Switch to light mode":"Switch to dark mode";
+}
+$("theme").onclick=()=>{
+  const root=document.documentElement;
+  root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";
+  try { localStorage.setItem("xormm-theme",root.dataset.theme); } catch {}
+  syncTheme();
+};
+syncTheme();
+$("sourceInfo").textContent=data.replay?
+  "This file replays paired Python searches for each graph, source and padding setting. Use python3 app.py for fresh queries.":
+  "Each selection runs two fresh searches in Python. Compare runs shows the second round from each search.";
+for(const [key,n] of Object.entries(data.networks)) $("network").add(new Option(key==="swap"?"Swap A and D":n.title,key));
+renderBench();
+changeGraph();
+</script>
+</body></html>
