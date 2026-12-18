@@ -1,8 +1,7 @@
 """Undirected graphs and plaintext reference queries."""
 import gzip
-from pathlib import Path
 
-FACEBOOK = Path(__file__).parent / "data" / "facebook_combined.txt.gz"
+from .paths import FACEBOOK
 
 
 def graph_from_edges(edges, vertices=()):

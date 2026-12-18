@@ -14,7 +14,7 @@ We built an encrypted index for an undirected graph. Every lookup returns the sa
 
 ### Open it without installing anything
 
-Download [explorer.html](explorer.html) and open the saved file in a browser. On GitHub, use **Download raw file**. The file contains its own styles, JavaScript and recorded searches. No Python process or internet connection is needed. The [smaller demo](demo.html) focuses on the two four-person graphs.
+Download [explorer.html](demos/explorer.html) and open the saved file in a browser. On GitHub, use **Download raw file**. The file contains its own styles, JavaScript and recorded searches. No Python process or internet connection is needed. The [smaller demo](demos/demo.html) focuses on the two four-person graphs.
 
 ### Run fresh queries
 
@@ -38,10 +38,10 @@ Open [http://127.0.0.1:8765/](http://127.0.0.1:8765/). Leave the terminal open w
 
 | Entry point | Where the results come from | When to use it |
 |---|---|---|
-| `explorer.html` | Two saved Python traversals per graph, source and padding choice | Give a repeatable walkthrough without a server |
+| `demos/explorer.html` | Two saved Python traversals per graph, source and padding choice | Give a repeatable walkthrough without a server |
 | `python3 app.py` | Fresh traversals on a cached index for each example graph | See how the same real tokens mix with new dummy tokens |
-| `python3 demo.py` | New keys and fresh toy traversals with a printed trace | Check each round in a terminal |
-| `python3 demo.py --facebook 11` | A new index over the bundled SNAP edge list | Test a real vertex and compare both answers with plaintext |
+| `python3 -m xormm.demo` | New keys and fresh toy traversals with a printed trace | Check each round in a terminal |
+| `python3 -m xormm.demo --facebook 11` | A new index over the bundled SNAP edge list | Test a real vertex and compare both answers with plaintext |
 | **Benchmarks** tab | Measurements from [benchmark.json](results/benchmark.json) | Inspect the saved experiments without running them again |
 
 The browser can query the 14-person circle and both four-person graphs. The Facebook dataset is used by the command line and benchmark scripts. Switching to **Benchmarks** never starts a large traversal.
@@ -99,7 +99,7 @@ That gives **4 tokens, 36 reads and 12 returned blocks**. The request carries 4 
 
 ## Build the index
 
-[graphs.py](graphs.py) builds a dictionary of neighbor sets. [xormm.py](xormm.py) implements the cryptographic operations, setup and query logic. The index is static. Its keys and table must stay together for the lifetime of a build.
+[xormm/graphs.py](xormm/graphs.py) builds a dictionary of neighbor sets. [xormm/core.py](xormm/core.py) implements the cryptographic operations, setup and query logic. The index is static. Its keys and table must stay together for the lifetime of a build.
 
 ### 1. Encode a row
 
@@ -249,19 +249,19 @@ Run from the repository root with the virtual environment active. The pinned lib
 
 ```sh
 python3 -m unittest -v
-python3 demo.py
-python3 evaluate.py
+python3 -m xormm.demo
+python3 -m benchmarks.evaluate
 ```
 
 The quick benchmark writes `results/small.json` and plots to `results/small/`. These are ignored by Git. To reproduce the full study and update the offline copies, run the following commands. They replace the saved measurements, graphs and HTML exports in this checkout.
 
 ```sh
-python3 evaluate.py --facebook
+python3 -m benchmarks.evaluate --facebook
 python3 app.py --export
-python3 demo.py --html
+python3 -m xormm.demo --html
 ```
 
-Run `python3 plots.py` to regenerate just the figures from the existing benchmark JSON. The PNGs and README describe the archived experiment. If you replace the JSON, refresh any reported numbers and screenshots before presenting a new run. Fresh keys, shuffled tokens, retries and machine load can change between executions.
+Run `python3 -m benchmarks.plots` to regenerate just the figures from the existing benchmark JSON. The PNGs and README describe the archived experiment. If you replace the JSON, refresh any reported numbers and screenshots before presenting a new run. Fresh keys, shuffled tokens, retries and machine load can change between executions.
 
 ### Check the data
 
@@ -294,7 +294,7 @@ The script checks plaintext sets after each timed query. It records mismatches i
 Here is a complete example you can run from the project directory. The fifth vertex is isolated. The triangle tests the exclusion of direct friends.
 
 ```python
-from graphs import graph_from_edges, exact_two
+from xormm.graphs import graph_from_edges, exact_two
 from xormm import WIDTH, setup
 
 graph = graph_from_edges([(1, 2), (1, 3), (1, 4), (2, 3)], vertices=range(1, 6))
@@ -331,24 +331,43 @@ curl -fsS 'http://127.0.0.1:8765/query?graph=toy&source=D&padded=1' | python3 -m
 
 The JSON contains `first` and `repeat`. Each has `direct`, `answer` and two `rounds`. Each round includes abbreviated token hashes, blocks and reads. `overlap` counts common full tokens. `common` contains the zero-based positions to highlight in each second-round batch. For the request above, expect `direct = ["A"]`, `answer = ["B", "C"]` and `overlap = 1`. Actual fingerprints and order vary.
 
-[app.py](app.py) caches one index per example graph. Each request uses its own trace. Each traversal is checked against the plaintext two-hop answer. An additional one-hop query separately checks the direct list. Only the two rounds from a single traversal count toward **Per search**. Restarting the process rebuilds indexes with fresh keys. The exported explorer stores 44 paired cases from 22 source choices and two padding settings.
+[xormm/web.py](xormm/web.py) caches one index per example graph. Each request uses its own trace. Each traversal is checked against the plaintext two-hop answer. An additional one-hop query separately checks the direct list. Only the two rounds from a single traversal count toward **Per search**. Restarting the process rebuilds indexes with fresh keys. The exported explorer stores 44 paired cases from 22 source choices and two padding settings.
 
 ## Tests and project files
 
+Run commands from the repository root. The Python modules use package imports, so use `python3 -m` for the demo and benchmark commands.
+
+```text
+xormm-graph-explorer/
+├── app.py             Start the explorer or export it
+├── README.md
+├── requirements.txt
+├── xormm/             Index, graph logic, web handler and command-line demo
+├── ui/                HTML templates, JavaScript and CSS
+├── demos/             Standalone HTML files you can open directly
+├── benchmarks/        Experiment runner and plotting code
+├── tests/             Unit tests and HTTP handler checks
+├── data/              Compressed SNAP edge list
+├── results/           Measurements and generated figures
+└── docs/              Screenshots for this README
+```
+
 | File | Responsibility |
 |---|---|
-| [xormm.py](xormm.py) | HMAC addressing, nonce handling, peeling, reverse assignment, server XOR and client filtering |
-| [graphs.py](graphs.py) | Normalize graph input, construct the two toy worlds and compute the plaintext reference |
-| [app.py](app.py) | Build example indexes, collect traces, serve the explorer and export a portable copy |
+| [xormm/core.py](xormm/core.py) | HMAC addressing, nonce handling, peeling, reverse assignment, server XOR and client filtering |
+| [xormm/graphs.py](xormm/graphs.py) | Normalize graph input, construct the two toy worlds and compute the plaintext reference |
+| [app.py](app.py) | Start the local HTTP server or write the offline explorer |
+| [xormm/web.py](xormm/web.py) | Define the example graphs, cache their indexes and serve queries |
+| [xormm/paths.py](xormm/paths.py) | Resolve the dataset, UI, results and export directories from the checkout |
 | [ui/index.html](ui/index.html), [ui/style.css](ui/style.css), [ui/app.js](ui/app.js) | Page template, theme, graph interaction, results, token comparison and benchmark view |
-| [demo.py](demo.py), [replay.html.in](replay.html.in) | Command-line walkthrough and four-person HTML template |
-| [evaluate.py](evaluate.py), [plots.py](plots.py) | Benchmarks, degree counts, recorded measurements and plots |
-| [test_xormm.py](test_xormm.py) | Toy answers, graph validation, isolates, duplicate paths, random graphs, tag checks, wrong keys, peeling failures and retries |
-| [test_app.py](test_app.py) | Exercise HTTP handling with socket pairs and compare all 44 live settings and their replays with the reference |
+| [xormm/demo.py](xormm/demo.py), [ui/replay.html.in](ui/replay.html.in) | Command-line walkthrough and four-person HTML template |
+| [benchmarks/evaluate.py](benchmarks/evaluate.py), [benchmarks/plots.py](benchmarks/plots.py) | Benchmarks, degree counts, recorded measurements and plots |
+| [tests/test_xormm.py](tests/test_xormm.py) | Toy answers, graph validation, isolates, duplicate paths, random graphs, tag checks, wrong keys, peeling failures and retries |
+| [tests/test_app.py](tests/test_app.py) | Exercise HTTP handling with socket pairs and compare all 44 live settings and their replays with the reference |
 | [requirements.txt](requirements.txt) | Versions used for the archived run |
 | [docs/explorer.png](docs/explorer.png), [docs/compare.png](docs/compare.png) | Full-page Firefox captures of the example graph and repeated search |
 
-To modify the explorer, edit the files in `ui/`. To add a graph, supply its title, integer adjacency sets and matching single-letter layout in `NETWORKS` in `app.py`. The browser uses single-character labels to encode the endpoints of an edge. Larger numeric datasets belong in the Python API. Run the tests and regenerate `explorer.html` after updating the interface. The older `demo.html` has a separate template.
+To modify the explorer, edit the files in `ui/`. To add a graph, supply its title, integer adjacency sets and matching single-letter layout in `NETWORKS` in `xormm/web.py`. The browser uses single-character labels to encode the endpoints of an edge. Larger numeric datasets belong in the Python API. Run the tests and regenerate `demos/explorer.html` after updating the interface. The older `demos/demo.html` has a separate template.
 
 ## Troubleshooting
 

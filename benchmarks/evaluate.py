@@ -1,10 +1,9 @@
-"""Run with python3 evaluate.py [--facebook]. Writes JSON and plots."""
+"""Run with python3 -m benchmarks.evaluate [--facebook]. Writes JSON and plots."""
 import argparse
 from collections import Counter
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import resource
 import sys
@@ -13,10 +12,9 @@ from time import perf_counter
 import cryptography
 import numpy as np
 
-from graphs import FACEBOOK, exact_two, graph_from_edges, load_graph, toy
+from xormm.graphs import exact_two, graph_from_edges, load_graph, toy
 from xormm import WIDTH, setup
-
-OUT = Path(__file__).parent / "results"
+from xormm.paths import FACEBOOK, RESULTS
 
 
 def stars(limit):
@@ -95,7 +93,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--facebook", action="store_true", help="include full SNAP one-hop sweep")
     args = parser.parse_args()
-    OUT.mkdir(exist_ok=True)
+    RESULTS.mkdir(exist_ok=True)
     meta = dict(platform=platform.platform(), machine=platform.machine(),
                 logical_cpus=os.cpu_count(), processor=platform.processor(), python=platform.python_version(),
                 cryptography=cryptography.__version__, numpy=np.__version__, width=WIDTH)
@@ -112,13 +110,13 @@ def main():
         sample = [order[0], order[len(order)//2], order[-1]]
         data["facebook"] = measure("facebook", graph, 5, sorted(graph), sample)
         reports.append(data["facebook"])
-    path = OUT / ("benchmark.json" if args.facebook else "small.json")
+    path = RESULTS / ("benchmark.json" if args.facebook else "small.json")
     path.write_text(json.dumps(data, indent=2) + "\n")
     print(f"Saved {path}", flush=True)
     if any(r["mismatches"] for r in reports):
         raise SystemExit("Correctness failure. See mismatches in the JSON.")
-    from plots import render
-    render(data, OUT if args.facebook else OUT / "small")
+    from .plots import render
+    render(data, RESULTS if args.facebook else RESULTS / "small")
 
 
 if __name__ == "__main__":

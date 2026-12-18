@@ -1,10 +1,11 @@
 """Rebuild figures from the recorded experiment without repeating the queries."""
 import json
-from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+from xormm.paths import RESULTS
 
 BLUE, GREEN, INK, ORANGE = "#3457ae", "#007c70", "#182f49", "#ad521c"
 
@@ -70,5 +71,4 @@ def render(data, out):
 
 
 if __name__ == "__main__":
-    folder = Path(__file__).parent / "results"
-    render(json.loads((folder / "benchmark.json").read_text()), folder)
+    render(json.loads((RESULTS / "benchmark.json").read_text()), RESULTS)

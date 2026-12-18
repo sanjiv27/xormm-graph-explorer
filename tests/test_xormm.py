@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import numpy as np
 
-from graphs import exact_two, graph_from_edges, load_graph, toy
-from xormm import WIDTH, peel, positions, setup, solve
+from xormm.graphs import exact_two, graph_from_edges, load_graph, toy
+from xormm.core import WIDTH, peel, positions, setup, solve
 
 
 class GraphTests(unittest.TestCase):
@@ -87,14 +87,14 @@ class IndexTests(unittest.TestCase):
         self.assertIsNone(peel([(0, 1, 2)] * 2, 3))
 
     def test_retry_and_failure_bound(self):
-        with patch("xormm.peel", side_effect=[None, None]):
+        with patch("xormm.core.peel", side_effect=[None, None]):
             with self.assertRaisesRegex(RuntimeError, "after 2 attempts"):
                 setup(toy(), max_attempts=2)
         attempts = []
         def fail_once(rows, size):
             attempts.append(rows)
             return None if len(attempts) == 1 else peel(rows, size)
-        with patch("xormm.peel", side_effect=fail_once):
+        with patch("xormm.core.peel", side_effect=fail_once):
             client, server, stats = setup(toy())
         self.assertGreaterEqual(stats["retries"], 1)
         self.assertNotEqual(attempts[0], attempts[1])

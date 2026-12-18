@@ -5,8 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 import unittest
 from unittest.mock import patch
 
-from app import Handler, NETWORKS, dataset
-from graphs import exact_two
+from xormm.web import Handler, NETWORKS, dataset
+from xormm.graphs import exact_two
 
 
 def request(url):

@@ -2,10 +2,10 @@
 import argparse
 import json
 from hashlib import sha256
-from pathlib import Path
 
-from graphs import exact_two, load_graph, toy
-from xormm import WIDTH, setup
+from .graphs import exact_two, load_graph, toy
+from .core import WIDTH, setup
+from .paths import DEMOS, UI
 
 
 def names(ids):
@@ -58,7 +58,7 @@ def facebook(source):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--facebook", type=int, metavar="ID")
-    parser.add_argument("--html", action="store_true", help="write demo.html with all eight toy cases")
+    parser.add_argument("--html", action="store_true", help="write demos/demo.html with all eight toy cases")
     args = parser.parse_args()
     if args.facebook is not None:
         return facebook(args.facebook)
@@ -82,8 +82,9 @@ def main():
                                  for t in record[k].tokens] for k in ("first", "second")],
                 }
     if args.html:
-        template = Path(__file__).with_name("replay.html.in")
-        path = template.with_name("demo.html")
+        template = UI / "replay.html.in"
+        DEMOS.mkdir(exist_ok=True)
+        path = DEMOS / "demo.html"
         path.write_text(template.read_text().replace("/*records*/", json.dumps(panels)))
         print(f"Saved {path}")
 
